@@ -157,16 +157,9 @@ export async function importBulkWorkbook(buffer: Buffer): Promise<BulkImportSumm
           status: cell(obj, "Status") || "Active",
           remarks: cell(obj, "Remarks"),
         });
-        const existing = await Company.findOne({ name: new RegExp(`^${escapeRegex(payload.name)}$`, "i") });
-        if (existing) {
-          await saveCompany(payload, String(existing._id));
-          summary.updated.Companies += 1;
-          summary.results.push({ sheet: "Companies", row: rowNum, ok: true, message: `Updated ${payload.name}` });
-        } else {
-          await saveCompany(payload);
-          summary.created.Companies += 1;
-          summary.results.push({ sheet: "Companies", row: rowNum, ok: true, message: `Created ${payload.name}` });
-        }
+        await saveCompany(payload);
+        summary.created.Companies += 1;
+        summary.results.push({ sheet: "Companies", row: rowNum, ok: true, message: `Created ${payload.name}` });
       } catch (error) {
         summary.failed.Companies += 1;
         summary.results.push({ sheet: "Companies", row: rowNum, ok: false, message: errMessage(error) });
@@ -217,24 +210,9 @@ export async function importBulkWorkbook(buffer: Buffer): Promise<BulkImportSumm
           remarks: cell(obj, "Remarks"),
         });
 
-        const linkId = payload.linkId?.trim();
-        const existing = linkId
-          ? await Customer.findOne({ linkId })
-          : await Customer.findOne({
-              name: new RegExp(`^${escapeRegex(payload.name)}$`, "i"),
-              companyId: company._id,
-              city: new RegExp(`^${escapeRegex(payload.city)}$`, "i"),
-            });
-
-        if (existing) {
-          await saveCustomer(payload, String(existing._id));
-          summary.updated.Links += 1;
-          summary.results.push({ sheet: "Links", row: rowNum, ok: true, message: `Updated ${payload.name}` });
-        } else {
-          await saveCustomer(payload);
-          summary.created.Links += 1;
-          summary.results.push({ sheet: "Links", row: rowNum, ok: true, message: `Created ${payload.name}` });
-        }
+        await saveCustomer(payload);
+        summary.created.Links += 1;
+        summary.results.push({ sheet: "Links", row: rowNum, ok: true, message: `Created ${payload.name}` });
       } catch (error) {
         summary.failed.Links += 1;
         summary.results.push({ sheet: "Links", row: rowNum, ok: false, message: errMessage(error) });
@@ -261,16 +239,9 @@ export async function importBulkWorkbook(buffer: Buffer): Promise<BulkImportSumm
           area: cell(obj, "Area / City", "Area", "City"),
           password: cell(obj, "Password") || undefined,
         });
-        const byMobile = await findEngineerByMobile(payload.mobile);
-        if (byMobile) {
-          await saveEngineer(payload, String(byMobile._id));
-          summary.updated.Engineers += 1;
-          summary.results.push({ sheet: "Engineers", row: rowNum, ok: true, message: `Updated ${payload.name}` });
-        } else {
-          await saveEngineer(payload);
-          summary.created.Engineers += 1;
-          summary.results.push({ sheet: "Engineers", row: rowNum, ok: true, message: `Created ${payload.name}` });
-        }
+        await saveEngineer(payload);
+        summary.created.Engineers += 1;
+        summary.results.push({ sheet: "Engineers", row: rowNum, ok: true, message: `Created ${payload.name}` });
       } catch (error) {
         summary.failed.Engineers += 1;
         summary.results.push({ sheet: "Engineers", row: rowNum, ok: false, message: errMessage(error) });

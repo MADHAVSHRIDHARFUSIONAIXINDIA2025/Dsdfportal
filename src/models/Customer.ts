@@ -8,7 +8,7 @@ const CustomerSchema = new Schema(
     companyContact: String,
     companyEmail: String,
     companyAddress: String,
-    linkId: { type: String, required: true, unique: true },
+    linkId: { type: String, required: true },
     city: { type: String, required: true },
     linkType: { type: String, default: "Linear" },
     pathName: { type: String, default: "Main Path" },

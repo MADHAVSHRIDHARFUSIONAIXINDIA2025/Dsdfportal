@@ -5,7 +5,7 @@ type MongoCache = {
   promise: Promise<typeof mongoose> | null;
 };
 
-const globalForMongo = globalThis as typeof globalThis & { __fomMongo?: MongoCache };
+const globalForMongo = globalThis as typeof globalThis & { __fomMongo?: MongoCache; __fomRelaxed?: boolean };
 
 function cache(): MongoCache {
   if (!globalForMongo.__fomMongo) {
@@ -21,7 +21,10 @@ export async function connectDB() {
   }
 
   const state = cache();
-  if (state.conn) return state.conn;
+  if (state.conn) {
+    await relaxDuplicateIndexes();
+    return state.conn;
+  }
 
   if (!state.promise) {
     state.promise = mongoose.connect(uri, {
@@ -31,5 +34,17 @@ export async function connectDB() {
   }
 
   state.conn = await state.promise;
+  await relaxDuplicateIndexes();
   return state.conn;
+}
+
+async function relaxDuplicateIndexes() {
+  if (globalForMongo.__fomRelaxed) return;
+  const db = mongoose.connection.db;
+  if (!db) return;
+  globalForMongo.__fomRelaxed = true;
+  await Promise.all([
+    db.collection("companies").dropIndex("name_1").catch(() => undefined),
+    db.collection("customers").dropIndex("linkId_1").catch(() => undefined),
+  ]);
 }
