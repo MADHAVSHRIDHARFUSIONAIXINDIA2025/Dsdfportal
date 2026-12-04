@@ -9,6 +9,7 @@ import { notifyTicketAssignment } from "@/lib/whatsapp";
 import { Customer, Engineer, Ticket, User } from "@/models";
 import { mapTicket } from "@/lib/services/mappers";
 import { nextTicketNo } from "@/lib/ticket-no";
+import { nowLabelInZone } from "@/lib/utils";
 import type { z } from "zod";
 import type { ticketSchema } from "@/lib/validations";
 
@@ -44,7 +45,7 @@ async function hydrateTicket(input: TicketInput) {
 
   return {
     ...input,
-    customerId: input.customerId || undefined,
+    customerId: input.customerId || null,
     aEnd,
     bEnd,
     ticketType,
@@ -200,13 +201,26 @@ export async function listTickets(filter?: { engineerId?: string }) {
   return rows.map((row) => mapTicket(row as Record<string, unknown>));
 }
 
-export async function saveTicket(input: TicketInput, id?: string) {
+const CLOSING_STATUSES = new Set(["Resolved", "Closed"]);
+
+export async function saveTicket(input: TicketInput, id?: string, options?: { automaticClose?: boolean }) {
   const hydrated = await hydrateTicket(input);
   const prev = id ? await Ticket.findById(id).lean() : null;
   if (id && (!prev || prev.deletedAt)) throw new AppError("Ticket not found", 404);
 
+  let closeTime = hydrated.closeTime || "";
+  if (options?.automaticClose) {
+    const closing = CLOSING_STATUSES.has(hydrated.status || "");
+    const previousStatus = prev?.status || "";
+    const previousClose = prev?.closeTime || "";
+    if (closing) closeTime = previousClose || nowLabelInZone();
+    else if (CLOSING_STATUSES.has(previousStatus)) closeTime = "";
+    else closeTime = previousClose;
+  }
+
   const payload = {
     ...hydrated,
+    closeTime,
     // Client cannot choose the number. New tickets take the next serial; edits keep theirs.
     tktNo: prev?.tktNo || (await nextTicketNo()),
   };

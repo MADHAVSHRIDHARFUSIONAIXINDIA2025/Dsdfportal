@@ -2,7 +2,7 @@ import { Schema, model, models } from "mongoose";
 
 const TicketSchema = new Schema(
   {
-    customerId: { type: Schema.Types.ObjectId, ref: "Customer", required: true },
+    customerId: { type: Schema.Types.ObjectId, ref: "Customer", default: null },
     tktNo: { type: String, required: true },
     deletedAt: { type: Date, default: null },
     openTime: String,

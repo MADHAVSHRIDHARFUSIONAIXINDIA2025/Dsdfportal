@@ -11,15 +11,20 @@ import { useToast } from "@/components/ui/Toast";
 import { useResource } from "@/hooks/useResource";
 import { ATTENDANCE_STATUSES } from "@/lib/constants";
 import { post } from "@/lib/client";
-import { useState } from "react";
+import { todayDate } from "@/lib/utils";
+import { useMemo, useState } from "react";
 
 type Row = { id: string; attDate: string; inTime: string; outTime: string; status: string; remarks: string; engineerId: string };
 
 export default function EngineerAttendancePage() {
   const { data = [], loading, reload } = useResource<Row[]>("/api/attendance");
   const [status, setStatus] = useState("Present");
+  const [attDate, setAttDate] = useState(() => todayDate());
   const toast = useToast();
-  const today = new Date().toISOString().slice(0, 10);
+  const dayRow = useMemo(() => data.find((row) => row.attDate === attDate), [data, attDate]);
+  const timed = status === "Present" || status === "Half Day";
+  const markingOut = timed && Boolean(dayRow?.inTime) && !dayRow?.outTime;
+  const actionLabel = !timed ? "Save attendance" : !dayRow?.inTime ? "Mark in" : markingOut ? "Mark out" : "Update attendance";
 
   async function mark(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,13 +32,11 @@ export default function EngineerAttendancePage() {
     try {
       await post("/api/attendance", {
         engineerId: "self",
-        attDate: form.get("attDate") || today,
-        inTime: form.get("inTime"),
-        outTime: form.get("outTime"),
+        attDate,
         status,
         remarks: form.get("remarks"),
       });
-      toast.push("Attendance marked");
+      toast.push(!timed ? "Attendance saved" : markingOut ? "Out time saved" : dayRow?.inTime ? "Attendance updated" : "In time saved");
       await reload();
     } catch (error) {
       toast.push(error instanceof Error ? error.message : "Save failed", "error");
@@ -42,21 +45,21 @@ export default function EngineerAttendancePage() {
 
   return (
     <div>
-      <PageIntro title="Attendance" subtitle="Mark yourself present from phone or desktop." />
+      <PageIntro title="Attendance" subtitle="In time is captured on the first save. Out time is captured the next time you save that day." />
       <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
         <form onSubmit={mark} className="space-y-4 rounded-3xl border border-line bg-white p-4 shadow-card lg:p-6">
-          <Field label="Date"><Input name="attDate" type="date" defaultValue={today} required /></Field>
+          <Field label="Date"><Input name="attDate" type="date" value={attDate} onChange={(e) => setAttDate(e.target.value)} required /></Field>
           <Field label="Status">
             <Select value={status} onChange={(e) => setStatus(e.target.value)}>
               {ATTENDANCE_STATUSES.map((item) => <option key={item}>{item}</option>)}
             </Select>
           </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="In"><Input name="inTime" type="time" /></Field>
-            <Field label="Out"><Input name="outTime" type="time" /></Field>
+          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-canvas px-3 py-3 text-sm">
+            <p><span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-muted">In</span>{dayRow?.inTime || "Saved on mark in"}</p>
+            <p><span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Out</span>{dayRow?.outTime || "Saved on mark out"}</p>
           </div>
           <Field label="Remarks"><Input name="remarks" /></Field>
-          <Button type="submit" className="w-full">Save attendance</Button>
+          <Button type="submit" className="w-full">{actionLabel}</Button>
         </form>
         <div>
           {loading ? (

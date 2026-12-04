@@ -14,8 +14,8 @@ import { TableSkeleton, CardSkeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { useResource } from "@/hooks/useResource";
 import { OPTICAL_STATUSES, TICKET_STATUSES } from "@/lib/constants";
-import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/utils";
 import { patch } from "@/lib/client";
+import { formatLatLong } from "@/lib/utils";
 import { useState } from "react";
 
 type Ticket = {
@@ -29,6 +29,10 @@ type Ticket = {
   priority: string;
   aEnd: string;
   bEnd: string;
+  aEndLatitude: string;
+  aEndLongitude: string;
+  bEndLatitude: string;
+  bEndLongitude: string;
   aOpticalPower: string;
   bOpticalPower: string;
   opticalStatus: string;
@@ -89,7 +93,6 @@ export default function EngineerTicketsPage() {
         opticalStatus: form.get("opticalStatus"),
         aOpticalPower: form.get("aOpticalPower"),
         bOpticalPower: form.get("bOpticalPower"),
-        closeTime: fromDatetimeLocal(String(form.get("closeTime") || "")),
         resolution: form.get("resolution"),
         remarks: form.get("remarks"),
         attachments,
@@ -159,7 +162,11 @@ export default function EngineerTicketsPage() {
       <Sheet open={Boolean(current)} title={current?.tktNo || "Ticket"} onClose={() => { setCurrent(null); setAttachments([]); setJcRecords([]); }}>
         {current ? (
           <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
-            <p className="text-sm text-muted md:col-span-2">{current.customer} · {current.aEnd} → {current.bEnd}</p>
+            <div className="space-y-3 md:col-span-2 text-sm">
+              <p className="font-semibold text-ink">{current.customer || "No link"}</p>
+              <EndPoint label="A-End" address={current.aEnd} latitude={current.aEndLatitude} longitude={current.aEndLongitude} />
+              <EndPoint label="B-End" address={current.bEnd} latitude={current.bEndLatitude} longitude={current.bEndLongitude} />
+            </div>
             <Field label="Status">
               <Select name="status" defaultValue={current.status}>
                 {TICKET_STATUSES.map((item) => <option key={item}>{item}</option>)}
@@ -172,7 +179,11 @@ export default function EngineerTicketsPage() {
             </Field>
             <Field label="A optical power"><Input name="aOpticalPower" defaultValue={current.aOpticalPower} /></Field>
             <Field label="B optical power"><Input name="bOpticalPower" defaultValue={current.bOpticalPower} /></Field>
-            <Field label="Close time"><Input name="closeTime" type="datetime-local" defaultValue={toDatetimeLocal(current.closeTime)} /></Field>
+            <p className="text-sm text-muted md:col-span-2">
+              {current.closeTime
+                ? `Closing time: ${current.closeTime}`
+                : "Closing time is saved automatically when you set the status to Resolved or Closed."}
+            </p>
             <Field className="md:col-span-2" label="Resolution"><Textarea name="resolution" defaultValue={current.resolution} /></Field>
             <Field className="md:col-span-2" label="Remarks"><Textarea name="remarks" defaultValue={current.remarks} /></Field>
             <div className="md:col-span-2">
@@ -193,6 +204,24 @@ export default function EngineerTicketsPage() {
           </form>
         ) : null}
       </Sheet>
+    </div>
+  );
+}
+
+function EndPoint({ label, address, latitude, longitude }: { label: string; address: string; latitude: string; longitude: string }) {
+  const formatted = formatLatLong(latitude, longitude);
+  const maps = formatted ? `https://www.google.com/maps?q=${encodeURIComponent(latitude.trim())},${encodeURIComponent(longitude.trim())}` : "";
+  return (
+    <div>
+      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">{label}</p>
+      <p className="mt-1 text-ink">{address || "—"}</p>
+      {formatted ? (
+        <a href={maps} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-block font-medium text-brand">
+          {formatted}
+        </a>
+      ) : (
+        <p className="mt-0.5 text-muted">No coordinates</p>
+      )}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useResource } from "@/hooks/useResource";
 import { ATTENDANCE_STATUSES } from "@/lib/constants";
 import { patch, post } from "@/lib/client";
+import { todayDate } from "@/lib/utils";
 import { useState } from "react";
 
 type Row = { id: string; engineerId: string; engineer: string; attDate: string; inTime: string; outTime: string; status: string; remarks: string };
@@ -28,15 +29,21 @@ export default function AttendancePage() {
 
   function edit(row?: Row) {
     setId(row?.id || "");
-    setForm(row ? { ...empty, ...row } : empty);
+    setForm(row ? { ...empty, ...row } : { ...empty, attDate: todayDate() });
     setOpen(true);
   }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     try {
-      if (id) await patch(`/api/attendance/${id}`, form);
-      else await post("/api/attendance", form);
+      const payload = {
+        engineerId: form.engineerId,
+        attDate: form.attDate,
+        status: form.status,
+        remarks: form.remarks,
+      };
+      if (id) await patch(`/api/attendance/${id}`, payload);
+      else await post("/api/attendance", payload);
       toast.push("Attendance saved");
       setOpen(false);
       await reload();
@@ -47,7 +54,7 @@ export default function AttendancePage() {
 
   return (
     <div>
-      <PageIntro title="Attendance" subtitle="One record per engineer per day. Saving the same date updates it." action={{ label: "Mark attendance", onClick: () => edit() }} />
+      <PageIntro title="Attendance" subtitle="One record per engineer per day. In time is saved automatically, and out time is saved the next time that day is updated." action={{ label: "Mark attendance", onClick: () => edit() }} />
       {loading ? (
         <>
           <div className="md:hidden">
@@ -87,8 +94,10 @@ export default function AttendancePage() {
             </Select>
           </Field>
           <Field label="Date *"><Input type="date" value={form.attDate} onChange={(e) => setForm({ ...form, attDate: e.target.value })} required /></Field>
-          <Field label="In time"><Input type="time" value={form.inTime} onChange={(e) => setForm({ ...form, inTime: e.target.value })} /></Field>
-          <Field label="Out time"><Input type="time" value={form.outTime} onChange={(e) => setForm({ ...form, outTime: e.target.value })} /></Field>
+          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-canvas px-3 py-3 text-sm">
+            <p><span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-muted">In</span>{form.inTime || "Saved when you mark attendance"}</p>
+            <p><span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Out</span>{form.outTime || "Saved the next time this day is updated"}</p>
+          </div>
           <Field label="Status"><Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>{ATTENDANCE_STATUSES.map((item) => <option key={item}>{item}</option>)}</Select></Field>
           <Field label="Remarks"><Input value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} /></Field>
           <Button type="submit" className="w-full">Save attendance</Button>

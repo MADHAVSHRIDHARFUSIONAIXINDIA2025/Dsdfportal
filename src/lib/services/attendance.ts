@@ -1,8 +1,11 @@
 import { AppError } from "@/lib/errors";
 import { Attendance, Engineer } from "@/models";
 import { mapAttendance } from "@/lib/services/mappers";
+import { nowClock } from "@/lib/utils";
 import type { z } from "zod";
 import type { attendanceSchema } from "@/lib/validations";
+
+const TIMED_STATUSES = new Set(["Present", "Half Day"]);
 
 export async function listAttendance(engineerId?: string) {
   const query = engineerId ? { engineerId } : {};
@@ -15,9 +18,28 @@ export async function saveAttendance(input: z.infer<typeof attendanceSchema>, id
     ? await Attendance.findById(id)
     : await Attendance.findOne({ engineerId: input.engineerId, attDate: input.attDate });
 
+  const incomingIn = (input.inTime || "").trim();
+  const incomingOut = (input.outTime || "").trim();
+  let inTime = incomingIn;
+  let outTime = incomingOut;
+  const timed = TIMED_STATUSES.has(input.status);
+
+  if (timed && !incomingIn && !incomingOut) {
+    if (!existing?.inTime) {
+      inTime = nowClock();
+    } else {
+      inTime = existing.inTime;
+      outTime = existing.outTime || nowClock();
+    }
+  } else {
+    inTime = incomingIn || existing?.inTime || "";
+    outTime = incomingOut || existing?.outTime || "";
+  }
+
+  const payload = { ...input, inTime, outTime };
   const doc = existing
-    ? Object.assign(existing, input) && (await existing.save())
-    : await Attendance.create(input);
+    ? Object.assign(existing, payload) && (await existing.save())
+    : await Attendance.create(payload);
 
   const full = await Attendance.findById(doc._id).populate("engineerId").lean();
   return mapAttendance(full as Record<string, unknown>);

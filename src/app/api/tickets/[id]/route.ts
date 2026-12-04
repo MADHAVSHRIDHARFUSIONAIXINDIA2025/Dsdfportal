@@ -11,7 +11,7 @@ export const PATCH = apiHandler("user", async (request, ctx: { params: Promise<{
       throw new AppError("You can only update tickets assigned to you", 403);
     }
   }
-  return ok(await saveTicket(body, (await ctx.params).id));
+  return ok(await saveTicket(body, (await ctx.params).id, { automaticClose: user?.role === "engineer" }));
 });
 
 export const DELETE = apiHandler("admin", async (_request, ctx: { params: Promise<{ id: string }> }) => {
